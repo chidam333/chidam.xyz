@@ -113,7 +113,30 @@ I also created a small artifact to play around with [pricing numbers](https://de
 
 The code used for these experiments is on [GitHub](https://github.com/chidam333/decision-model-pricing)
 
+## Update (25 Nov 2026): Gemini Decision 1 and Sarvam Prism
+
+Two more decision APIs came out after I wrote this, so I ran them through the same experiment.
+
+ - Gemini Decision 1 (google/gemini-decision-1, on OpenRouter): **$0.10** per 1M input tokens, the same as Luna
+ - Sarvam Prism (sarvam-prism, on Sarvam Token Factory): **₹4** per 1M input tokens, about **$0.042**, the same as Jev[^prism-cost]
+
+Same formula as before, `N = C + S + T + H·Q`:
+
+|    Model     |   C   |   H   |
+| :----------: | :---: | :---: |
+|    Gemini    |  34   |  40   |
+| Sarvam Prism | ~0[^prism-c] |  23   |
+
+![[Gemini and Prism cost.png]]
+
+Gemini charges Luna's per-token price but adds 40 hidden tokens per question instead of 144, so at 100 questions it costs about a third of Luna ($0.58 vs $1.62). That is still about 5x Jev.
+
+Sarvam Prism charges Jev's per-token price and adds nothing per request, so for small requests it is cheaper than Jev. Its 23 hidden tokens per question are more than Jev's 8, so it catches up with Jev at around 17 questions and ends at $0.17 vs $0.12 at 100 questions. That puts it in the same low-cost group as Jev and Clef, far below Gemini and Luna.
+
+Sarvam also lists Clef on Token Factory, but there it runs on provisioned throughput only, so I couldn't test it.
+
 [^clef-price]: Clef's listed price is $0.038 per 1M tokens, but many requests were charged about half ($0.019), including the ones in the cost chart, so Clef's line there is at the lower price.
 [^clef-limit]: Clef accepts at most 64 questions per request, and about 1 call in 6 failed with an intermittent `400 This model does not support /v1/decisions` error; identical requests worked at other times.
 [^parallel-h]: Parallel's token counts don't follow a clean formula: it adds web search results that vary from request to request, so 45-50 is a rough fit.
-
+[^prism-cost]: Sarvam's API returns token counts but no cost, so Prism's cost here is input tokens × ₹4 per 1M (excl. GST), converted at ₹94.5 = $1. It matches Sarvam's billing dashboard: 69.3K tokens for ₹0.28 across all my test requests.
+[^prism-c]: Prism's tokens fit −7 + 23·Q exactly. A negative fixed cost most likely means its tokenizer counts the text a few tokens shorter than OpenRouter's, so in practice there is no per-request overhead.

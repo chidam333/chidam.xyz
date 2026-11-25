@@ -159,6 +159,38 @@ H -&gt; 144 and 8 (fixed constant for each question)</p>
 <p>For my peace of mind, i tested the same on openai's api and the result stayed the same.</p>
 <p>I also created a small artifact to play around with <a href="https://decision-model-pricing.chidam.xyz">pricing numbers</a></p>
 <p>The code used for these experiments is on <a href="https://github.com/chidam333/decision-model-pricing">GitHub</a></p>
+<h2>Update (25 Nov 2026): Gemini Decision 1 and Sarvam Prism</h2>
+<p>Two more decision APIs came out after I wrote this, so I ran them through the same experiment.</p>
+<ul>
+<li>Gemini Decision 1 (google/gemini-decision-1, on OpenRouter): <strong>$0.10</strong> per 1M input tokens, the same as Luna</li>
+<li>Sarvam Prism (sarvam-prism, on Sarvam Token Factory): <strong>₹4</strong> per 1M input tokens, about <strong>$0.042</strong>, the same as Jev<sup class="footnote-ref"><a href="#fn4" id="fnref4">[4]</a></sup></li>
+</ul>
+<p>Same formula as before, <code>N = C + S + T + H·Q</code>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">Model</th>
+<th style="text-align:center">C</th>
+<th style="text-align:center">H</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">Gemini</td>
+<td style="text-align:center">34</td>
+<td style="text-align:center">40</td>
+</tr>
+<tr>
+<td style="text-align:center">Sarvam Prism</td>
+<td style="text-align:center">~0<sup class="footnote-ref"><a href="#fn5" id="fnref5">[5]</a></sup></td>
+<td style="text-align:center">23</td>
+</tr>
+</tbody>
+</table>
+<p><img src="images/web/Gemini%20and%20Prism%20cost.webp" alt="" width="720" height="432" loading="lazy" decoding="async"></p>
+<p>Gemini charges Luna's per-token price but adds 40 hidden tokens per question instead of 144, so at 100 questions it costs about a third of Luna ($0.58 vs $1.62). That is still about 5x Jev.</p>
+<p>Sarvam Prism charges Jev's per-token price and adds nothing per request, so for small requests it is cheaper than Jev. Its 23 hidden tokens per question are more than Jev's 8, so it catches up with Jev at around 17 questions and ends at $0.17 vs $0.12 at 100 questions. That puts it in the same low-cost group as Jev and Clef, far below Gemini and Luna.</p>
+<p>Sarvam also lists Clef on Token Factory, but there it runs on provisioned throughput only, so I couldn't test it.</p>
 <hr class="footnotes-sep">
 <section class="footnotes">
 <ol class="footnotes-list">
@@ -167,6 +199,10 @@ H -&gt; 144 and 8 (fixed constant for each question)</p>
 <li id="fn2" class="footnote-item"><p>Clef accepts at most 64 questions per request, and about 1 call in 6 failed with an intermittent <code>400 This model does not support /v1/decisions</code> error; identical requests worked at other times. <a href="#fnref2" class="footnote-backref">↩︎</a></p>
 </li>
 <li id="fn3" class="footnote-item"><p>Parallel's token counts don't follow a clean formula: it adds web search results that vary from request to request, so 45-50 is a rough fit. <a href="#fnref3" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn4" class="footnote-item"><p>Sarvam's API returns token counts but no cost, so Prism's cost here is input tokens × ₹4 per 1M (excl. GST), converted at ₹94.5 = $1. It matches Sarvam's billing dashboard: 69.3K tokens for ₹0.28 across all my test requests. <a href="#fnref4" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn5" class="footnote-item"><p>Prism's tokens fit −7 + 23·Q exactly. A negative fixed cost most likely means its tokenizer counts the text a few tokens shorter than OpenRouter's, so in practice there is no per-request overhead. <a href="#fnref5" class="footnote-backref">↩︎</a></p>
 </li>
 </ol>
 </section>
