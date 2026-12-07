@@ -3,9 +3,11 @@
 	import { active } from '../../stores.js';
     import { enhance,applyAction } from '$app/forms';
     let name;
+    let jsCheck = '';
     onMount(()=>{
         $active.fill(false)
         $active[2]=true
+        jsCheck = '1'
     })
       /** @type {import('./$types').PageData} */
     export let data;
@@ -24,6 +26,7 @@
                 <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
             </div>
             <input type="hidden" name="formToken" value={data.formToken}>
+            <input type="hidden" name="jsCheck" value={jsCheck}>
             <input type="submit" value="submit" class="bg-amber-300 mx-auto px-4 border-2 border-amber-700 mt-4 mb-8">
         </form>
     </div>
