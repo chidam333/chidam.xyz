@@ -23,6 +23,7 @@
                 <label for="website">Website</label>
                 <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
             </div>
+            <input type="hidden" name="formToken" value={data.formToken}>
             <input type="submit" value="submit" class="bg-amber-300 mx-auto px-4 border-2 border-amber-700 mt-4 mb-8">
         </form>
     </div>

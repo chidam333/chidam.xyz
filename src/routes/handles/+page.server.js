@@ -2,6 +2,37 @@ import {users} from "../../schema"
 import {USER_ID,ZOHO_AUTH,GOOGLE_PWD,GOOGLE_USER_ID} from "$env/static/private"
 import nodemailer from "nodemailer"
 import { resolveMx } from "node:dns/promises"
+import { createHmac, timingSafeEqual } from "node:crypto"
+
+const TOKEN_MAX_AGE_MS = 60 * 60 * 1000; // 1 hour
+
+function signFormToken(ts = Date.now()) {
+  const tsStr = String(ts);
+  const sig = createHmac('sha256', GOOGLE_PWD).update(tsStr).digest('hex');
+  return `${tsStr}.${sig}`;
+}
+
+function verifyFormToken(token) {
+  if (!token || typeof token !== 'string') return 'invalid';
+  const parts = token.split('.');
+  if (parts.length !== 2) return 'invalid';
+  const [tsStr, sig] = parts;
+  const ts = Number(tsStr);
+  if (!Number.isInteger(ts) || !sig) return 'invalid';
+
+  const expected = createHmac('sha256', GOOGLE_PWD).update(tsStr).digest('hex');
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expBuf = Buffer.from(expected, 'utf8');
+  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
+    return 'invalid';
+  }
+
+  const age = Date.now() - ts;
+  if (age < 0 || age > TOKEN_MAX_AGE_MS) {
+    return 'expired';
+  }
+  return 'valid';
+}
 
 async function hasValidEmailDomain(email) {
   const domain = email.split('@')[1];
@@ -17,16 +48,27 @@ async function hasValidEmailDomain(email) {
     return true;
   }
 }
+/** @type {import('./$types').PageServerLoad} */
+export function load() {
+  return {
+    formToken: signFormToken()
+  };
+}
+
 /** @type {import('./$types').Actions} */
-/** @type {import('./$types').PageLoad} */
 export const actions = {
     default: async ({locals,request}) => {
       const data = await request.formData();
       const website = String(data.get('website') ?? '').trim();
+      const formToken = String(data.get('formToken') ?? '').trim();
 
-      // Silently drop bot submissions that fill the hidden honeypot field
-      if (website) {
+      // Silently drop bot submissions (honeypot filled or missing/forged token)
+      const tokenStatus = verifyFormToken(formToken);
+      if (website || tokenStatus === 'invalid') {
         return { success: true };
+      }
+      if (tokenStatus === 'expired') {
+        return { fail: true, error: 'Form expired. Please refresh the page and try again.' };
       }
 
       const name = String(data.get('name') ?? '').trim();
