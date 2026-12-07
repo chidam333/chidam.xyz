@@ -1,15 +1,48 @@
 import {users} from "../../schema"
 import {USER_ID,ZOHO_AUTH,GOOGLE_PWD,GOOGLE_USER_ID} from "$env/static/private"
 import nodemailer from "nodemailer"
+import { resolveMx } from "node:dns/promises"
+
+async function hasValidEmailDomain(email) {
+  const domain = email.split('@')[1];
+  if (!domain) return false;
+  try {
+    const records = await resolveMx(domain);
+    return Array.isArray(records) && records.length > 0;
+  } catch (err) {
+    if (err?.code === 'ENOTFOUND' || err?.code === 'ENODATA') {
+      return false;
+    }
+    // Don't block legitimate users on transient DNS lookup errors
+    return true;
+  }
+}
 /** @type {import('./$types').Actions} */
 /** @type {import('./$types').PageLoad} */
 export const actions = {
     default: async ({locals,request}) => {
-      const data= await request.formData();
-      const name = data.get('name');
-      const email = data.get('email');
-      const content = data.get('content');
-      const {db}=locals;
+      const data = await request.formData();
+      const website = String(data.get('website') ?? '').trim();
+
+      // Silently drop bot submissions that fill the hidden honeypot field
+      if (website) {
+        return { success: true };
+      }
+
+      const name = String(data.get('name') ?? '').trim();
+      const email = String(data.get('email') ?? '').trim();
+      const content = String(data.get('content') ?? '').trim();
+
+      if (!name || !content || name.length > 100 || content.length > 5000) {
+        return { fail: true, error: 'Please fill in your name and message.' };
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!email || email.length > 254 || !emailRegex.test(email) || !(await hasValidEmailDomain(email))) {
+        return { fail: true, error: 'Please enter a valid email address.' };
+      }
+
+      const {db} = locals;
       try{
         await db.insert(users).values({name,email,content})
         let configOption = {
@@ -23,17 +56,10 @@ export const actions = {
         let transporter = nodemailer.createTransport(configOption)
         let message = {
           from:'chidam <chidam3work@gmail.com>',
-          to:`${email}`,
-          cc:'<chidam3work@gmail.com>,<chidam3chain@gmail.com>',
-          subject:`${name} thank you ! will get back to you soon!`,
-          html:`If you have more questions hmu on chidam3work@gmail.com thanks !
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); background-color: #ffffff;">
-            <h1 style="color: #333333; font-size: 14px; margin-bottom: 20px;">Submitted Message</h1>
-            <div style="background-color: #f5f5f5; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
-              <p style="color: #666666; line-height: 1.6; margin: 0;">${content}</p>
-            </div>
-          </div>
-          `
+          to:'chidam3work@gmail.com, chidam3chain@gmail.com',
+          replyTo:email,
+          subject:`New message from ${name} (chidam.xyz)`,
+          text:`Name: ${name}\nEmail: ${email}\n\nMessage:\n${content}`
         }
         await transporter.sendMail(message)
       }catch(error){
