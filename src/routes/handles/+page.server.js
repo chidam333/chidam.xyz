@@ -68,21 +68,21 @@ export const actions = {
       if (!data.has('website') || website || jsCheck !== '1' || tokenStatus === 'invalid') {
         return { success: true };
       }
-      if (tokenStatus === 'expired') {
-        return { fail: true, error: 'Form expired. Please refresh the page and try again.' };
-      }
-
       const name = String(data.get('name') ?? '').trim();
       const email = String(data.get('email') ?? '').trim();
       const content = String(data.get('content') ?? '').trim();
 
+      if (tokenStatus === 'expired') {
+        return { fail: true, error: 'Form expired. Please try submitting again.', name, email, content };
+      }
+
       if (!name || !content || name.length > 100 || content.length > 5000) {
-        return { fail: true, error: 'Please fill in your name and message.' };
+        return { fail: true, error: 'Please fill in your name and message.', name, email, content };
       }
 
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!email || email.length > 254 || !emailRegex.test(email) || !(await hasValidEmailDomain(email))) {
-        return { fail: true, error: 'Please enter a valid email address.' };
+        return { fail: true, error: 'Please enter a valid email address.', name, email, content };
       }
 
       const {db} = locals;
@@ -106,7 +106,7 @@ export const actions = {
         }
         await transporter.sendMail(message)
       }catch(error){
-        return {fail:true}
+        return { fail: true, name, email, content }
       }
       return { success: true };
     }
