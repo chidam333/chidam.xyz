@@ -61,10 +61,11 @@ export const actions = {
       const data = await request.formData();
       const website = String(data.get('website') ?? '').trim();
       const formToken = String(data.get('formToken') ?? '').trim();
+      const jsCheck = String(data.get('jsCheck') ?? '').trim();
 
-      // Silently drop bot submissions (honeypot filled or missing/forged token)
+      // Silently drop bot submissions (honeypot filled/omitted, non-JS scraper, or missing/forged token)
       const tokenStatus = verifyFormToken(formToken);
-      if (website || tokenStatus === 'invalid') {
+      if (!data.has('website') || website || jsCheck !== '1' || tokenStatus === 'invalid') {
         return { success: true };
       }
       if (tokenStatus === 'expired') {
@@ -84,20 +85,6 @@ export const actions = {
         return { fail: true, error: 'Please enter a valid email address.' };
       }
 
-      const tokenTs = Number(formToken.split('.')[0] ?? 0);
-      const tokenAgeMs = Date.now() - tokenTs;
-      const diag = [
-        `jsExecuted: ${data.get('jsCheck') === '1' ? 'yes' : 'no'}`,
-        `tokenTs: ${tokenTs}`,
-        `tokenAgeMs: ${tokenAgeMs}`,
-        `fields: ${Array.from(data.keys()).join(', ')}`,
-        `ip: ${request.headers.get('x-forwarded-for') ?? 'none'}`,
-        `ua: ${request.headers.get('user-agent') ?? 'none'}`,
-        `origin: ${request.headers.get('origin') ?? 'none'}`,
-        `referer: ${request.headers.get('referer') ?? 'none'}`,
-        `secFetch: ${request.headers.get('sec-fetch-site') ?? 'none'} / ${request.headers.get('sec-fetch-mode') ?? 'none'}`
-      ].join('\n');
-
       const {db} = locals;
       try{
         await db.insert(users).values({name,email,content})
@@ -115,7 +102,7 @@ export const actions = {
           to:'chidam3work@gmail.com, chidam3chain@gmail.com',
           replyTo:email,
           subject:`New message from ${name} (chidam.xyz)`,
-          text:`Name: ${name}\nEmail: ${email}\n\nMessage:\n${content}\n\n--- Diagnostics ---\n${diag}`
+          text:`Name: ${name}\nEmail: ${email}\n\nMessage:\n${content}`
         }
         await transporter.sendMail(message)
       }catch(error){
